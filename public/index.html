@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Фруктовый Салат</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #04040e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        /* ── TOP BAR ── */
+        #topBar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 480px;
+            max-width: 100vw;
+            padding: 6px 8px;
+            color: rgba(215,228,255,0.8);
+            font-size: 14px;
+        }
+        #playerName { font-weight: bold; color: #7ab0ff; }
+        .topBtn {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 8px;
+            color: rgba(215,228,255,0.8);
+            padding: 5px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            margin-left: 6px;
+        }
+        .topBtn:hover { background: rgba(255,255,255,0.13); }
+
+        /* ── CANVAS CONTAINER ── */
+        #canvasWrap { position: relative; line-height: 0; }
+        canvas {
+            display: block;
+            border-radius: 12px;
+            box-shadow: 0 0 50px rgba(40,80,220,0.3);
+        }
+
+        /* ── WIN ACTIONS (overlay inside canvas) ── */
+        #winActions {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            z-index: 20;
+            width: 300px;
+        }
+        #winActions.show { display: flex; }
+        #winTime {
+            color: #2ecc71;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(46,204,113,0.6);
+        }
+        #winBtns { display: flex; gap: 8px; }
+        .winBtn {
+            padding: 11px 18px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border: 2px solid;
+        }
+        #btnSave  { background: rgba(46,204,113,0.2);  border-color: rgba(46,204,113,0.6);  color: #2ecc71; }
+        #btnSave:hover  { background: rgba(46,204,113,0.35); }
+        #btnSave:disabled { opacity: 0.6; cursor: default; }
+        #btnReset { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); color: rgba(215,228,255,0.8); }
+        #btnReset:hover { background: rgba(255,255,255,0.13); }
+        #btnLbWin { padding: 9px 18px; border-radius: 10px; font-size: 13px; cursor: pointer;
+                    background: rgba(80,130,255,0.12); border: 1px solid rgba(80,130,255,0.35);
+                    color: rgba(215,228,255,0.8); }
+        #btnLbWin:hover { background: rgba(80,130,255,0.25); }
+
+        /* ── CONTROLS ── */
+        #wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+        .controls { display: flex; gap: 14px; width: 480px; max-width: 100vw; }
+        .btn {
+            flex: 1; height: 72px;
+            background: rgba(255,255,255,0.06);
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 14px;
+            color: white; font-size: 32px;
+            cursor: pointer; user-select: none; -webkit-user-select: none;
+            touch-action: none;
+            transition: background 0.1s, border-color 0.1s;
+        }
+        .btn.pressed { background: rgba(80,130,255,0.28); border-color: rgba(80,130,255,0.55); }
+
+        /* ── AUTH OVERLAY ── */
+        #authOverlay {
+            position: fixed; inset: 0;
+            background: rgba(4,4,14,0.96);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 100;
+        }
+        #authBox {
+            background: #0a0a2a;
+            border: 1px solid rgba(80,130,255,0.3);
+            border-radius: 18px;
+            padding: 32px 28px;
+            width: 320px;
+            box-shadow: 0 0 60px rgba(40,80,220,0.25);
+        }
+        .authEmoji { text-align: center; font-size: 48px; margin-bottom: 10px; }
+        #authBox h2 { text-align: center; color: rgba(215,228,255,0.92); font-size: 22px; margin-bottom: 18px; }
+        .authTabs { display: flex; gap: 8px; margin-bottom: 18px; }
+        .authTab {
+            flex: 1; padding: 8px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 8px;
+            color: rgba(215,228,255,0.55);
+            cursor: pointer; font-size: 14px;
+        }
+        .authTab.active {
+            background: rgba(80,130,255,0.18);
+            border-color: rgba(80,130,255,0.5);
+            color: rgba(215,228,255,0.95);
+        }
+        .authInput {
+            width: 100%; padding: 10px 14px; margin-bottom: 12px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            color: white; font-size: 15px; outline: none;
+        }
+        .authInput:focus { border-color: rgba(80,130,255,0.6); }
+        .authSubmit {
+            width: 100%; padding: 12px; margin-top: 4px;
+            background: rgba(80,130,255,0.22);
+            border: 1px solid rgba(80,130,255,0.5);
+            border-radius: 10px;
+            color: white; font-size: 16px; font-weight: bold;
+            cursor: pointer;
+        }
+        .authSubmit:hover { background: rgba(80,130,255,0.38); }
+        #authError { color: #ff6b6b; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
+
+        /* ── LEADERBOARD OVERLAY ── */
+        #lbOverlay {
+            position: fixed; inset: 0;
+            background: rgba(4,4,14,0.92);
+            display: none; align-items: center; justify-content: center;
+            z-index: 200;
+        }
+        #lbOverlay.show { display: flex; }
+        #lbBox {
+            background: #0a0a2a;
+            border: 1px solid rgba(80,130,255,0.3);
+            border-radius: 18px;
+            padding: 28px 22px;
+            width: 360px; max-width: 95vw;
+            box-shadow: 0 0 60px rgba(40,80,220,0.25);
+        }
+        #lbBox h2 { color: rgba(215,228,255,0.92); text-align: center; margin-bottom: 16px; font-size: 20px; }
+        .lbRow {
+            display: flex; align-items: center;
+            padding: 8px 10px; border-radius: 8px; margin-bottom: 5px;
+            font-size: 14px; color: rgba(215,228,255,0.85);
+        }
+        .lbRow:nth-child(odd) { background: rgba(255,255,255,0.04); }
+        .lbRow.me { background: rgba(80,130,255,0.14); border: 1px solid rgba(80,130,255,0.3); }
+        .lbRank { width: 30px; font-weight: bold; color: rgba(215,228,255,0.45); }
+        .lbName { flex: 1; font-weight: bold; }
+        .lbTime { color: #7ab0ff; }
+        .lbWins { color: rgba(215,228,255,0.38); font-size: 12px; margin-left: 8px; }
+        #lbEmpty { text-align: center; color: rgba(215,228,255,0.38); padding: 24px 0; }
+        #lbCloseBtn {
+            width: 100%; margin-top: 14px; padding: 10px;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            color: rgba(215,228,255,0.8);
+            cursor: pointer; font-size: 15px;
+        }
+        #lbCloseBtn:hover { background: rgba(255,255,255,0.13); }
+    </style>
+</head>
+<body>
+
+<!-- ── AUTH OVERLAY ────────────────────────────────────── -->
+<div id="authOverlay">
+  <div id="authBox">
+    <div class="authEmoji">🍓</div>
+    <h2>Фруктовый Салат</h2>
+    <div class="authTabs">
+      <button class="authTab active" id="tabLogin">Войти</button>
+      <button class="authTab"        id="tabReg">Регистрация</button>
+    </div>
+    <input class="authInput" id="inUser" placeholder="Имя пользователя" maxlength="20" autocomplete="username">
+    <input class="authInput" id="inPw"   placeholder="Пароль" type="password" autocomplete="current-password">
+    <button class="authSubmit" id="btnDoAuth">Войти</button>
+    <div id="authError"></div>
+  </div>
+</div>
+
+<!-- ── LEADERBOARD OVERLAY ────────────────────────────── -->
+<div id="lbOverlay">
+  <div id="lbBox">
+    <h2>🏆 Таблица лидеров</h2>
+    <div id="lbList"></div>
+    <button id="lbCloseBtn">Закрыть</button>
+  </div>
+</div>
+
+<!-- ── TOP BAR ────────────────────────────────────────── -->
+<div id="topBar">
+  <span id="playerName">—</span>
+  <div>
+    <button class="topBtn" id="btnLbTop">🏆 Лидеры</button>
+    <button class="topBtn" id="btnLogout">Выйти</button>
+  </div>
+</div>
+
+<!-- ── GAME ───────────────────────────────────────────── -->
+<div id="wrap">
+  <div id="canvasWrap">
+    <canvas id="game" width="480" height="620"></canvas>
+
+    <div id="winActions">
+      <div id="winTime"></div>
+      <div id="winBtns">
+        <button class="winBtn" id="btnSave">💾 Сохранить</button>
+        <button class="winBtn" id="btnReset">🔄 Снова</button>
+      </div>
+      <button id="btnLbWin">🏆 Таблица лидеров</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnLeft">◀</button>
+    <button class="btn" id="btnRight">▶</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════════════════════
+let authToken    = localStorage.getItem('token')    || null;
+let authUsername = localStorage.getItem('username') || null;
+let isLoginMode  = true;
+
+const authOverlay = document.getElementById('authOverlay');
+const authError   = document.getElementById('authError');
+const tabLogin    = document.getElementById('tabLogin');
+const tabReg      = document.getElementById('tabReg');
+const inUser      = document.getElementById('inUser');
+const inPw        = document.getElementById('inPw');
+const btnDoAuth   = document.getElementById('btnDoAuth');
+
+function setMode(login) {
+    isLoginMode = login;
+    tabLogin.classList.toggle('active',  login);
+    tabReg.classList.toggle('active',   !login);
+    btnDoAuth.textContent = login ? 'Войти' : 'Зарегистрироваться';
+    authError.textContent = '';
+}
+tabLogin.onclick = () => setMode(true);
+tabReg.onclick   = () => setMode(false);
+
+async function doAuth() {
+    const name = inUser.value.trim();
+    const pw   = inPw.value;
+    authError.textContent = '';
+    if (!name || !pw) { authError.textContent = 'Заполните все поля'; return; }
+
+    const url = isLoginMode ? '/api/login' : '/api/register';
+    try {
+        const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: name, password: pw })
+        });
+        const d = await r.json();
+        if (!r.ok) { authError.textContent = d.error || 'Ошибка'; return; }
+        authToken    = d.token;
+        authUsername = d.username;
+        localStorage.setItem('token',    authToken);
+        localStorage.setItem('username', authUsername);
+        authOverlay.style.display = 'none';
+        document.getElementById('playerName').textContent = authUsername;
+    } catch { authError.textContent = 'Ошибка соединения'; }
+}
+
+btnDoAuth.onclick = doAuth;
+inPw.addEventListener('keydown',   e => { if (e.key === 'Enter') doAuth(); });
+inUser.addEventListener('keydown', e => { if (e.key === 'Enter') inPw.focus(); });
+
+if (authToken && authUsername) {
+    authOverlay.style.display = 'none';
+    document.getElementById('playerName').textContent = authUsername;
+}
+
+document.getElementById('btnLogout').onclick = () => {
+    authToken = null; authUsername = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    document.getElementById('playerName').textContent = '—';
+    authOverlay.style.display = 'flex';
+    inUser.value = ''; inPw.value = '';
+    restart();
+};
+
+// ══════════════════════════════════════════════════════════════
+//  LEADERBOARD
+// ══════════════════════════════════════════════════════════════
+const lbOverlay = document.getElementById('lbOverlay');
+const lbList    = document.getElementById('lbList');
+
+async function showLb() {
+    lbList.innerHTML = '<div style="text-align:center;color:rgba(215,228,255,0.4);padding:20px">Загрузка…</div>';
+    lbOverlay.classList.add('show');
+    try {
+        const rows = await fetch('/api/leaderboard').then(r => r.json());
+        if (!rows.length) {
+            lbList.innerHTML = '<div id="lbEmpty">Пока нет результатов</div>';
+            return;
+        }
+        const medals = ['🥇','🥈','🥉'];
+        lbList.innerHTML = rows.map((row, i) => {
+            const t    = (row.best_ms / 1000).toFixed(1) + 'с';
+            const rank = i < 3 ? medals[i] : (i + 1) + '.';
+            const me   = row.username === authUsername ? ' me' : '';
+            return `<div class="lbRow${me}">
+              <span class="lbRank">${rank}</span>
+              <span class="lbName">${esc(row.username)}</span>
+              <span class="lbTime">${t}</span>
+              <span class="lbWins">${row.wins} поб.</span>
+            </div>`;
+        }).join('');
+    } catch { lbList.innerHTML = '<div id="lbEmpty">Ошибка загрузки</div>'; }
+}
+function esc(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('btnLbTop').onclick  = showLb;
+document.getElementById('btnLbWin').onclick  = showLb;
+document.getElementById('lbCloseBtn').onclick = () => lbOverlay.classList.remove('show');
+
+// ══════════════════════════════════════════════════════════════
+//  GAME
+// ══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('game');
+const ctx    = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const TARGET   = 20;
+const FOOT_Y   = H - 158;
+const FOOT_SPD = 5.5;
+const BOWL_Y   = H - 52;
+const BOWL_W   = 236;
+const BOWL_H   = 58;
+
+let score = 0, gameState = 'playing';
+let fruits = [], particles = [], splats = [];
+let footX = W / 2, kickTilt = 0;
+let spawnTimer = 0;
+let gameStartTime = 0, gameTime = 0, scoreSubmitted = false;
+const keys = {}, btns = { left: false, right: false };
+
+const FRUIT_TYPES = [
+    { emoji: '🍎', color: '#c0392b' },
+    { emoji: '🍌', color: '#e1b800' },
+    { emoji: '🍊', color: '#d35400' },
+    { emoji: '🍍', color: '#c8a400' },
+    { emoji: '🥝', color: '#1e8449' },
+];
+
+function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+    ctx.closePath();
+}
+
+function burst(x, y, color) {
+    for (let i = 0; i < 16; i++) {
+        const a = Math.PI*2*i/16 + Math.random()*0.4;
+        const s = 2.5 + Math.random()*5.5;
+        particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s-2.5, color, life:1, r:3+Math.random()*5 });
+    }
+    splats.push({ x, y, color, life:1, scale:1+Math.random()*0.6 });
+}
+
+function spawnFruit() {
+    const t = FRUIT_TYPES[Math.floor(Math.random()*FRUIT_TYPES.length)];
+    const spd = 1.9 + Math.min(score*0.09, 2.0);
+    fruits.push({ x:60+Math.random()*(W-120), y:-48, vy:spd+Math.random()*1.2,
+        vx:(Math.random()-0.5)*1.4, size:38, type:t, alive:true, wobble:Math.random()*Math.PI*2 });
+}
+
+function update() {
+    if (gameState !== 'playing') return;
+    if (!gameStartTime) gameStartTime = Date.now();
+
+    const goL = keys['ArrowLeft']  || keys['a'] || keys['A'] || btns.left;
+    const goR = keys['ArrowRight'] || keys['d'] || keys['D'] || btns.right;
+    if (goL)      { footX = Math.max(62, footX-FOOT_SPD);   kickTilt = Math.max(-1, kickTilt-0.2); }
+    else if (goR) { footX = Math.min(W-62, footX+FOOT_SPD); kickTilt = Math.min(1,  kickTilt+0.2); }
+    else          { kickTilt *= 0.80; }
+
+    const interval = Math.max(35, 72 - score*1.8);
+    if (++spawnTimer >= interval) { spawnTimer = 0; spawnFruit(); }
+
+    const ox=kickTilt*24, oy=Math.abs(kickTilt)*-20;
+    const hx=footX+ox-48, hy=FOOT_Y+oy-24, hw=96, hh=48;
+
+    fruits.forEach(f => {
+        if (!f.alive) return;
+        f.y+=f.vy; f.x+=f.vx; f.wobble+=0.055;
+        if (f.x>hx && f.x<hx+hw && f.y>hy && f.y<hy+hh) {
+            f.alive = false;
+            score = Math.min(TARGET, score+1);
+            burst(f.x, f.y, f.type.color);
+            if (score >= TARGET) {
+                gameState = 'won';
+                gameTime  = Date.now() - gameStartTime;
+                showWinUI();
+            }
+        }
+        if (f.y > H+60) f.alive = false;
+    });
+    fruits = fruits.filter(f => f.alive);
+
+    particles.forEach(p => { p.x+=p.vx; p.y+=p.vy; p.vy+=0.22; p.vx*=0.97; p.life-=0.027; });
+    particles = particles.filter(p => p.life>0);
+    splats.forEach(s => { s.life-=0.025; s.scale+=0.03; });
+    splats = splats.filter(s => s.life>0);
+}
+
+// ── win UI ─────────────────────────────────────────────────
+const winActions = document.getElementById('winActions');
+const winTime    = document.getElementById('winTime');
+const btnSave    = document.getElementById('btnSave');
+
+function showWinUI() {
+    if (scoreSubmitted) return;
+    winTime.textContent = `⏱ ${(gameTime/1000).toFixed(1)} сек`;
+    winActions.classList.add('show');
+}
+
+btnSave.onclick = async () => {
+    if (!authToken) { authOverlay.style.display='flex'; return; }
+    btnSave.textContent = 'Сохраняем…';
+    btnSave.disabled = true;
+    try {
+        const r = await fetch('/api/score', {
+            method: 'POST',
+            headers: { 'Content-Type':'application/json', 'x-token': authToken },
+            body: JSON.stringify({ time_ms: Math.round(gameTime) })
+        });
+        const d = await r.json();
+        if (r.status === 401) {
+            authToken = null; localStorage.removeItem('token');
+            authOverlay.style.display = 'flex';
+            btnSave.textContent = 'Сохранить'; btnSave.disabled = false;
+            return;
+        }
+        if (r.ok) { btnSave.textContent = '✓ Сохранено!'; scoreSubmitted = true; }
+        else      { btnSave.textContent = d.error||'Ошибка'; btnSave.disabled=false; }
+    } catch { btnSave.textContent='Ошибка'; btnSave.disabled=false; }
+};
+
+document.getElementById('btnReset').onclick = restart;
+
+// ── draw ───────────────────────────────────────────────────
+function drawBG() {
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#07072a'); g.addColorStop(1,'#0c1845');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.globalAlpha=0.11; ctx.strokeStyle='#4a6fe0'; ctx.lineWidth=1;
+    const vx=W/2, vy=H*0.44;
+    for (let i=0;i<=14;i++) {
+        ctx.beginPath(); ctx.moveTo(vx,vy); ctx.lineTo(W/14*i,H); ctx.stroke();
+    }
+    for (let i=1;i<=7;i++) {
+        const t=i/7, y=vy+(H-vy)*Math.pow(t,1.4), ww=W*0.1+W*0.9*t;
+        ctx.beginPath(); ctx.moveTo(W/2-ww/2,y); ctx.lineTo(W/2+ww/2,y); ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawSplats() {
+    splats.forEach(s => {
+        ctx.save(); ctx.globalAlpha=s.life*0.6; ctx.fillStyle=s.color;
+        ctx.translate(s.x,s.y); ctx.scale(s.scale,s.scale*0.5);
+        ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill(); ctx.restore();
+    });
+}
+
+function drawFruits() {
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    fruits.forEach(f => {
+        ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(Math.sin(f.wobble)*0.2);
+        ctx.font=`${Math.round(f.size*1.65)}px serif`;
+        ctx.fillText(f.type.emoji,0,0); ctx.restore();
+    });
+}
+
+function drawParticles() {
+    particles.forEach(p => {
+        ctx.globalAlpha=p.life*0.92; ctx.fillStyle=p.color;
+        ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(0.5,p.r*p.life),0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+}
+
+function drawFoot() {
+    const ox=kickTilt*24, oy=Math.abs(kickTilt)*-20;
+    ctx.save(); ctx.translate(footX,FOOT_Y);
+
+    ctx.save(); ctx.rotate(kickTilt*0.16);
+    const lg=ctx.createLinearGradient(-22,0,22,0);
+    lg.addColorStop(0,'#174a9e'); lg.addColorStop(0.5,'#2665d4'); lg.addColorStop(1,'#174a9e');
+    ctx.fillStyle=lg; rr(-20,-118,40,118,9); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.07)';
+    ctx.beginPath(); ctx.ellipse(0,-62,13,18,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.lineWidth=1.5; ctx.setLineDash([4,5]);
+    ctx.beginPath(); ctx.moveTo(-7,-118); ctx.lineTo(-7,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7,-118);  ctx.lineTo(7,0);  ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
+
+    ctx.save(); ctx.translate(ox,oy);
+    ctx.fillStyle='rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(3,20,46,10,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#b03028';
+    ctx.beginPath(); ctx.ellipse(2,12,50,17,0,0,Math.PI*2); ctx.fill();
+    const sg=ctx.createRadialGradient(-12,-10,4,0,0,52);
+    sg.addColorStop(0,'#3a3a58'); sg.addColorStop(1,'#0f0f22');
+    ctx.fillStyle=sg; ctx.beginPath(); ctx.ellipse(0,0,48,23,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.07)';
+    ctx.beginPath(); ctx.ellipse(24,-5,20,13,-0.22,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.42)'; ctx.lineWidth=1.5;
+    for (let i=-10;i<=10;i+=5) {
+        ctx.beginPath(); ctx.moveTo(i-8,-11); ctx.lineTo(i+8,3); ctx.stroke();
+    }
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.arc(2,-4,3,0,Math.PI*2); ctx.fill();
+    ctx.restore(); ctx.restore();
+}
+
+function drawBowl() {
+    const cx=W/2;
+    ctx.save(); ctx.beginPath();
+    ctx.ellipse(cx,BOWL_Y,BOWL_W/2-8,BOWL_H/2-5,0,0,Math.PI); ctx.clip();
+    if (score>0) {
+        const frac=score/TARGET, fillH=(BOWL_H-10)*frac, fy=BOWL_Y-fillH+5;
+        const fg=ctx.createLinearGradient(0,fy,0,BOWL_Y);
+        fg.addColorStop(0,'rgba(46,204,113,0.95)'); fg.addColorStop(0.35,'rgba(241,196,15,0.95)');
+        fg.addColorStop(0.72,'rgba(230,126,34,0.95)'); fg.addColorStop(1,'rgba(231,76,60,0.95)');
+        ctx.fillStyle=fg; ctx.fillRect(cx-BOWL_W/2,fy,BOWL_W,fillH+12);
+        ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.ellipse(cx,fy+3,(BOWL_W/2-8)*Math.min(frac*1.2,1),5,0,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle='#8e9ea0'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.ellipse(cx,BOWL_Y,BOWL_W/2,BOWL_H/2,0,0,Math.PI); ctx.stroke();
+    const rg=ctx.createLinearGradient(cx-BOWL_W/2,0,cx+BOWL_W/2,0);
+    rg.addColorStop(0,'#6c7c7e'); rg.addColorStop(0.5,'#c0c8ca'); rg.addColorStop(1,'#6c7c7e');
+    ctx.strokeStyle=rg; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.ellipse(cx,BOWL_Y,BOWL_W/2,BOWL_H/4,0,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle=score>=TARGET?'#2ecc71':'rgba(255,255,255,0.88)';
+    ctx.font='bold 15px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(`${score} / ${TARGET}`,cx,BOWL_Y-9);
+}
+
+function drawHUD() {
+    ctx.save();
+    ctx.shadowColor='#3a6eff'; ctx.shadowBlur=14;
+    ctx.fillStyle='rgba(215,228,255,0.92)';
+    ctx.font='bold 19px Arial'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText('Фруктовый Салат',W/2,10);
+    ctx.restore();
+
+    if (gameStartTime > 0) {
+        const elapsed = gameState==='won' ? gameTime : (Date.now()-gameStartTime);
+        ctx.fillStyle='rgba(215,228,255,0.55)';
+        ctx.font='14px Arial'; ctx.textAlign='right'; ctx.textBaseline='top';
+        ctx.fillText(`⏱ ${(elapsed/1000).toFixed(1)}с`, W-10, 12);
+    }
+
+    const bx=20, by=38, bw=W-40, bh=8;
+    ctx.fillStyle='rgba(255,255,255,0.07)'; rr(bx,by,bw,bh,4); ctx.fill();
+    if (score>0) {
+        const pg=ctx.createLinearGradient(bx,0,bx+bw,0);
+        pg.addColorStop(0,'#e74c3c'); pg.addColorStop(0.5,'#f39c12'); pg.addColorStop(1,'#2ecc71');
+        ctx.fillStyle=pg; rr(bx,by,Math.max(8,bw*(score/TARGET)),bh,4); ctx.fill();
+    }
+    for (let i=0;i<TARGET;i++) {
+        const px=bx+(bw/TARGET)*i+(bw/TARGET/2), py=by+bh/2;
+        ctx.beginPath(); ctx.arc(px,py,2,0,Math.PI*2);
+        ctx.fillStyle=i<score?'rgba(255,255,255,0.7)':'rgba(255,255,255,0.12)'; ctx.fill();
+    }
+}
+
+function drawWin() {
+    ctx.fillStyle='rgba(4,4,20,0.82)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='76px serif'; ctx.fillText('🎉',W/2,H/2-90);
+    ctx.save();
+    ctx.shadowColor='#2ecc71'; ctx.shadowBlur=28;
+    ctx.fillStyle='#2ecc71'; ctx.font='bold 56px Arial'; ctx.fillText('ПОБЕДА!',W/2,H/2);
+    ctx.restore();
+    ctx.fillStyle='rgba(255,255,255,0.78)';
+    ctx.font='22px Arial'; ctx.fillText('Мисочка полна!  🍽',W/2,H/2+62);
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    ctx.font='15px Arial'; ctx.fillText('R — новая игра',W/2,H/2+105);
+}
+
+function loop() {
+    update(); drawBG(); drawSplats(); drawFruits();
+    drawParticles(); drawFoot(); drawBowl(); drawHUD();
+    if (gameState==='won') drawWin();
+    requestAnimationFrame(loop);
+}
+
+// ── input ──────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    keys[e.key]=true;
+    if ((e.key==='r'||e.key==='R') && gameState==='won') restart();
+    if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key]=false; });
+
+function setupBtn(el, side) {
+    const on  = () => { btns[side]=true;  el.classList.add('pressed'); };
+    const off = () => { btns[side]=false; el.classList.remove('pressed'); };
+    el.addEventListener('mousedown',  on);
+    el.addEventListener('touchstart', e => { e.preventDefault(); on(); }, { passive:false });
+    el.addEventListener('mouseup',    off);
+    el.addEventListener('mouseleave', off);
+    el.addEventListener('touchend',   off);
+    el.addEventListener('touchcancel',off);
+}
+setupBtn(document.getElementById('btnLeft'),  'left');
+setupBtn(document.getElementById('btnRight'), 'right');
+
+function restart() {
+    score=0; gameState='playing';
+    fruits=[]; particles=[]; splats=[];
+    spawnTimer=0; footX=W/2; kickTilt=0;
+    gameStartTime=0; gameTime=0; scoreSubmitted=false;
+    winActions.classList.remove('show');
+    btnSave.textContent='💾 Сохранить'; btnSave.disabled=false;
+    spawnFruit(); spawnFruit();
+}
+
+spawnFruit(); spawnFruit();
+loop();
+</script>
+</body>
+</html>
